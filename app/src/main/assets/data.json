@@ -1,0 +1,14 @@
+{
+ "channels": [
+  {"id":"c1","name":"قناة تجريبية 1 (Mux)","cat":"رياضة","url":"https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"},
+  {"id":"c2","name":"قناة تجريبية 2 (Apple)","cat":"رياضة","url":"https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8"}
+ ],
+ "matches": [
+  {"id":"m1","home":"الهلال","away":"النصر","league":"دوري روشن","offsetMin":-40,"hs":1,"as":1,"stream":"https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"},
+  {"id":"m2","home":"الأهلي","away":"الزمالك","league":"الدوري المصري","offsetMin":-20,"hs":0,"as":2},
+  {"id":"m3","home":"ريال مدريد","away":"برشلونة","league":"الليغا","offsetMin":90},
+  {"id":"m4","home":"ليفربول","away":"مانشستر سيتي","league":"البريميرليغ","offsetMin":300},
+  {"id":"m5","home":"الاتحاد","away":"الأهلي","league":"دوري روشن","offsetMin":-600,"hs":3,"as":2},
+  {"id":"m6","home":"بايرن","away":"دورتموند","league":"البوندسليغا","offsetMin":1500}
+ ]
+}
