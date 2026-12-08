@@ -116,7 +116,7 @@ fun App() {
                                 items(ms.filter { it.id in fav }) { MatchCard(it, true, toggle, watch) }
                                 items(channels.filter { it.id in fav }) { ChannelRow(it, true, toggle, watch) }
                             }
-                            else -> item { Settings { version++ } }
+                            else -> item { SettingsScreen { version++ } }
                         }
                     }
                 }
