@@ -21,7 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -33,6 +33,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
@@ -54,7 +55,6 @@ class MainActivity : ComponentActivity() {
 fun App() {
     val ctx = LocalContext.current
     var data by remember { mutableStateOf(emptyList<Channel>() to emptyList<Match>()) }
-    val reload: () -> Unit = {}
     var version by remember { mutableStateOf(0) }
     LaunchedEffect(version) { data = withContext(Dispatchers.IO) { Repo.load(ctx) } }
     var tab by remember { mutableStateOf(0) }
@@ -131,8 +131,23 @@ fun Badge(c: Color, t: String) = Text(t, color = Color.White, fontSize = 11.sp, 
     modifier = Modifier.background(c, RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = 2.dp))
 
 @Composable
-fun TeamLogo(n: String) = Box(Modifier.size(46.dp).clip(CircleShape).background(Color(0xFF2A2A2A)), Alignment.Center) {
-    Text(n.take(2), color = Color.White, fontWeight = FontWeight.Bold)
+fun TeamLogo(name: String, logoUrl: String) {
+    if (logoUrl.isNotBlank()) {
+        AsyncImage(
+            model = logoUrl,
+            contentDescription = name,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .size(50.dp)
+                .clip(CircleShape)
+                .background(Color(0xFF222222))
+                .padding(6.dp)
+        )
+    } else {
+        Box(Modifier.size(50.dp).clip(CircleShape).background(Color(0xFF2A2A2A)), Alignment.Center) {
+            Text(name.take(2), color = Color.White, fontWeight = FontWeight.Bold)
+        }
+    }
 }
 
 @Composable
@@ -143,75 +158,29 @@ fun MatchCard(m: Match, fav: Boolean, toggle: (String) -> Unit, watch: (String, 
             Text(m.league, color = Color.Gray, fontSize = 12.sp, modifier = Modifier.weight(1f))
             when (m.status) { 0 -> Badge(Red, "LIVE"); 1 -> Badge(Color(0xFF333333), "قادمة"); else -> Badge(Color(0xFF333333), "انتهت") }
         }
-        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { TeamLogo(m.home); Text(m.home, fontSize = 13.sp, textAlign = TextAlign.Center) }
-            Text(if (m.status == 1 || m.hs == null) SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(m.start)) else "${m.hs} - ${m.aw}",
-                fontSize = 22.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(0.8f), textAlign = TextAlign.Center)
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { TeamLogo(m.away); Text(m.away, fontSize = 13.sp, textAlign = TextAlign.Center) }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (m.stream != null && m.status != 2) Button({ watch("${m.home} × ${m.away}", m.stream) },
-                colors = ButtonDefaults.buttonColors(containerColor = Red)) { Icon(Icons.Filled.PlayArrow, null); Text("شاهد المباراة") }
-            Spacer(Modifier.weight(1f))
-            if (m.status == 1) IconButton({ Toast.makeText(c, if (Repo.remind(c, m)) "سيتم تنبيهك قبل 10 دقائق" else "التنبيهات غير متاحة", Toast.LENGTH_SHORT).show() }) { Icon(Icons.Filled.Notifications, null) }
-            IconButton({ toggle(m.id) }) { Icon(if (fav) Icons.Filled.Star else Icons.Filled.StarBorder, null, tint = if (fav) Red else Color.Gray) }
-        }
-    }
-}
-
-@Composable
-fun ChannelRow(ch: Channel, fav: Boolean, toggle: (String) -> Unit, watch: (String, String) -> Unit) =
-    Row(Modifier.fillMaxWidth().background(Card, RoundedCornerShape(16.dp)).clickable { watch(ch.name, ch.url) }.padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Filled.LiveTv, null, tint = Red, modifier = Modifier.size(34.dp))
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) { Text(ch.name, fontWeight = FontWeight.Bold); Text(ch.cat, color = Color.Gray, fontSize = 12.sp) }
-        IconButton({ toggle(ch.id) }) { Icon(if (fav) Icons.Filled.Star else Icons.Filled.StarBorder, null, tint = if (fav) Red else Color.Gray) }
-    }
-
-@Composable
-fun AddChannel(dismiss: () -> Unit, ok: (String, String) -> Unit) {
-    var n by remember { mutableStateOf("") }; var u by remember { mutableStateOf("") }
-    AlertDialog(onDismissRequest = dismiss, title = { Text("إضافة قناة") }, text = {
-        Column {
-            OutlinedTextField(n, { n = it }, label = { Text("اسم القناة") }, singleLine = true)
-            OutlinedTextField(u, { u = it }, label = { Text("رابط M3U8 (مرخّص)") }, singleLine = true)
-        }
-    }, confirmButton = { TextButton({ if (n.isNotBlank() && u.startsWith("http")) ok(n, u) }) { Text("حفظ", color = Red) } },
-        dismissButton = { TextButton(dismiss) { Text("إلغاء") } })
-}
-
-@Composable
-fun Settings(refresh: () -> Unit) {
-    var on by remember { mutableStateOf(Repo.sp.getBoolean("notif", true)) }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.fillMaxWidth().background(Card, RoundedCornerShape(16.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("إشعارات قبل بداية المباراة", Modifier.weight(1f))
-            Switch(on, { on = it; Repo.sp.edit().putBoolean("notif", it).apply() }, colors = SwitchDefaults.colors(checkedTrackColor = Red))
-        }
-        Button({ refresh() }, colors = ButtonDefaults.buttonColors(containerColor = Red)) { Text("تحديث البيانات") }
-        Text("OTHMAN TV – عثمان TV • الإصدار 1.0\nاللغة: العربية (RTL)", color = Color.Gray, fontSize = 13.sp)
-    }
-}
-
-@Composable
-fun PlayerScreen(title: String, url: String, close: () -> Unit) {
-    val c = LocalContext.current
-    val ex = remember {
-        ExoPlayer.Builder(c).build().apply {
-            setMediaItem(MediaItem.fromUri(url)); prepare(); playWhenReady = true
-            addListener(object : Player.Listener {
-                override fun onPlayerError(e: PlaybackException) { Toast.makeText(c, "تعذّر تشغيل البث", Toast.LENGTH_LONG).show() }
-            })
-        }
-    }
-    DisposableEffect(Unit) { onDispose { ex.release() } }
-    BackHandler(onBack = close)
-    Column(Modifier.fillMaxSize().background(Color.Black).statusBarsPadding()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(close) { Icon(Icons.Filled.ArrowBack, null, tint = Color.White) }
-            Text(title, color = Color.White, fontWeight = FontWeight.Bold)
-        }
-        AndroidView({ PlayerView(it).apply { player = ex } }, Modifier.fillMaxWidth().aspectRatio(16 / 9f))
-    }
-}
+        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                TeamLogo(m.home, m.homeLogo)
+                Spacer(Modifier.height(6.dp))
+                Text(m.home, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+            }
+            Column(Modifier.weight(0.9f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = if (m.status == 1 || m.hs == null) SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(m.start)) else "${m.hs} - ${m.aw}",
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Black,
+                    textAlign = TextAlign.Center
+                )
+                if (m.channel.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "📺 ${m.channel}",
+                        color = Color(0xFFB0BEC5),
+                        fontSize = 11.sp,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                TeamLogo(m.away, m.awayLogo)
+                Spacer(Modifier.height(6.dp))
